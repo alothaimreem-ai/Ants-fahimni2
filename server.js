@@ -96,7 +96,7 @@ function getWinningGroupIds(room) {
   if (room.mode === 'unique') {
     return room.groups.filter(g => g.items.length === 1).map(g => g.id);
   }
-  // Mode: فاهمني — أكبر مجموعة متشابهة (2+ لاعبين) تاخذ رهانها، وإن تعادلت أكبر مجموعتين كلاهما يربح
+  // Mode: فاهمني — أكبر مجموعة متشابهة (2+ لاعبين) تاخذ نقاطها، وإن تعادلت أكبر مجموعتين كلاهما يربح
   const matched = room.groups.filter(g => g.items.length >= 2);
   if (matched.length === 0) return [];
   const maxSize = Math.max(...matched.map(g => g.items.length));
