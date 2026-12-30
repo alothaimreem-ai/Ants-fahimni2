@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أنت فاهمني؟ — لعبة الجماعة والرهان</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-plum: #2A0E31;
+      --bg-plum-deep: #1E0824;
+      --card-dark: #371540;
+      --card-cream: #FFF6E0;
+      --accent-gold: #FFD13B;
+      --accent-gold-dark: #D9A100;
+      --accent-pink: #FF3B6B;
+      --accent-wa: #25D366;
+      --accent-teal: #00D1B2;
+      --text-cream: #FFF6E0;
+      --text-plum: #2A0E31;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      color: var(--text-cream);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-color: var(--bg-plum);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 59, 107, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(255, 209, 59, 0.10) 0%, transparent 45%),
+        repeating-conic-gradient(from -15deg at 50% 35%, rgba(255,255,255,0.025) 0deg 12deg, transparent 12deg 24deg);
+      background-attachment: fixed;
+    }
+
+    .panel-dark {
+      background: rgba(45, 16, 53, 0.90);
+      border: 1.5px solid rgba(255, 246, 224, 0.14);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+    }
+
+    .panel-cream {
+      background: var(--card-cream);
+      color: var(--text-plum);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-card-match { border-bottom: 5px solid var(--accent-pink); }
+    .mode-card-unique { border-bottom: 5px solid var(--accent-teal); }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #FFD95A 0%, #F5B700 100%);
+      color: #2A0E31;
+      font-weight: 900;
+      box-shadow: 0 6px 0 #B37E00, 0 12px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.2s ease;
+    }
+    .btn-gold:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-gold:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #B37E00, 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+    .btn-gold:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .btn-wa {
+      background: var(--accent-wa);
+      color: #FFFFFF;
+      font-weight: 900;
+      box-shadow: 0 5px 0 #179A48;
+      transition: transform 0.12s ease;
+    }
+    .btn-wa:active { transform: translateY(3px); box-shadow: 0 2px 0 #179A48; }
+
+    .seg-active {
+      background: var(--accent-gold);
+      color: #2A0E31;
+      border-color: #FFE480;
+    }
+    .seg-idle {
+      background: rgba(255,255,255,0.06);
+      color: #FFF6E0;
+      border-color: rgba(255,255,255,0.14);
+    }
+
+    .setup-card-active {
+      border: 2.5px solid var(--accent-gold);
+      background: rgba(255, 209, 59, 0.12);
+    }
+    .setup-card-idle {
+      border: 2px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+    }
+
+    /* Cog-like wager chips inspired by screenshot */
+    .chip-btn {
+      position: relative;
+      border-radius: 999px;
+      font-weight: 900;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 1 / 1;
+      border: 2.5px dashed #D8C79D;
+      background: var(--card-cream);
+      color: #2A0E31;
+      box-shadow: 0 4px 0 #BFA97A;
+    }
+    .chip-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.05);
+      border-color: var(--accent-gold);
+    }
+    .chip-btn.selected {
+      background: var(--accent-gold);
+      border-style: solid;
+      border-color: #FFFFFF;
+      color: #2A0E31;
+      transform: scale(1.1);
+      box-shadow: 0 0 0 4px rgba(255, 209, 59, 0.35), 0 4px 0 #B37E00;
+    }
+    .chip-btn.burned {
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.16);
+      color: rgba(255,246,224,0.35);
+      box-shadow: none;
+      cursor: not-allowed;
+      text-decoration: line-through;
+    }
+
+    .question-cream-card {
+      background: var(--card-cream);
+      color: #2A0E31;
+      border: 3px dashed #E5B94A;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .winner-group-card {
+      background: rgba(255, 209, 59, 0.10);
+      border: 2.5px solid var(--accent-gold);
+      box-shadow: 0 0 28px rgba(255, 209, 59, 0.22);
+    }
+    .normal-group-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .room-code-num {
+      letter-spacing: 0.18em;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .anim-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    .podium-1 { background: linear-gradient(180deg, #FFD13B, #D99B00); color: #2A0E31; }
+    .podium-2 { background: linear-gradient(180deg, #F1F5F9, #94A3B8); color: #1E293B; }
+    .podium-3 { background: linear-gradient(180deg, #FDBA74, #C2410C); color: #2A0E31; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-[#1E0824]/85 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-4xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <button id="btnGoHome" class="flex items-center gap-2 focus:outline-none">
+          <span class="w-9 h-9 rounded-full bg-gradient-to-br from-pink-500 to-amber-400 flex items-center justify-center text-lg shadow">❓</span>
+          <span class="font-black text-base sm:text-lg text-[#FFF6E0]">أنت فاهمني؟</span>
+        </button>
+        <span id="liveModeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/10 text-amber-300 border border-white/15">
+          300 سؤال
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="topRoundBadge" class="hidden px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-xs font-extrabold text-pink-200">
+          الجولة <span id="topRoundText">1 / 15</span>
+        </span>
+        <button id="btnOpenRules" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 transition">
+          القوانين
+        </button>
+        <button id="btnMute" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-sm flex items-center justify-center" aria-label="الصوت">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-5 pb-24">
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-2xl bg-[#1E0824] border border-amber-400/60 text-amber-200 font-bold text-sm shadow-2xl text-center max-w-[90vw]"></div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: HOME (اختر الطور)                   -->
+    <!-- ========================================== -->
+    <section id="viewHome" class="max-w-md mx-auto space-y-5 text-center anim-pop">
+      <div class="pt-2 space-y-3">
+        <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-pink-500/30 to-amber-400/25 border-2 border-amber-300/60 flex items-center justify-center text-5xl shadow-2xl">
+          ☕❓
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-[#FFE566] via-[#FFC93C] to-[#FF3B6B] drop-shadow">
+          أنت فاهمني؟
+        </h1>
+        <div class="inline-block px-4 py-2 rounded-2xl bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-[#FFF6E0]/90">
+          بنك كامل يحتوي على <b>300 سؤال</b> عربي وخليجي • كل لاعب بجواله!
+        </div>
+      </div>
+
+      <div class="text-sm font-extrabold text-amber-200 pt-1">اختر الطور</div>
+
+      <div class="space-y-3.5 text-right">
+        <button id="btnPickMatch" class="panel-cream mode-card-match w-full rounded-3xl p-5 flex items-center justify-between gap-4 hover:scale-[1.02] transition text-right">
+          <div class="space-y-1">
+            <div class="text-2xl font-black text-[#2A0E31]">فاهمني</div>
+            <p class="text-xs sm:text-sm font-semibold text-[#4A2652] leading-relaxed">
+              الكل يجاوب على نفس السؤال، وأكبر مجموعة إجاباتها متشابهة تاخذ النقاط. اكتب اللي تتوقع أغلب الجلسة بيكتبونه.
+            </p>
+          </div>
+          <div class="w-16 h-16 shrink-0 rounded-full bg-[#FFD13B] border-2 border-[#2A0E31] flex items-center justify-center text-3xl shadow">
+            🤝
+          </div>
+        </button>
+
+        <button id="btnPickUnique" class="panel-cream mode-card-unique w-full rounded-3xl p-5 flex items-center justify-between gap-4 hover:scale-[1.02] transition text-right">
+          <div class="space-y-1">
+            <div class="text-2xl font-black text-[#2A0E31]">ماحد مثلي</div>
+            <p class="text-xs sm:text-sm font-semibold text-[#4A2652] leading-relaxed">
+              النقاط لكل واحد إجابته ما كتبها أحد غيره. دوّر على إجابة صحيحة ومحد بينتبه لها!
+            </p>
+          </div>
+          <div class="w-16 h-16 shrink-0 rounded-full bg-[#FFD13B] border-2 border-[#2A0E31] flex items-center justify-center text-3xl shadow">
+            🦄
+          </div>
+        </button>
+      </div>
+
+      <p class="text-xs font-bold text-[#FFF6E0]/75 leading-relaxed">
+        وفي الطورين: كل جولة تراهن برقم، <b class="text-amber-300">والرقم ينحرق سواء فزت أو خسرت</b>!
+      </p>
+
+      <div class="pt-1">
+        <button id="btnQuickJoinFromHome" class="text-sm font-extrabold text-teal-300 underline underline-offset-4 hover:text-teal-200 transition">
+          معك رمز غرفة؟ ادخل من جوالك مباشرة هنا ←
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: SETUP ROOM (جهّز الغرفة)           -->
+    <!-- ========================================== -->
+    <section id="viewSetup" class="hidden max-w-md mx-auto space-y-5 anim-pop">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl sm:text-3xl font-black text-white">جهّز الغرفة</h2>
+        <button id="btnBackHome" class="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-lg font-black">
+          ←
+        </button>
+      </div>
+
+      <!-- Mode -->
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold text-amber-200">الطور</div>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" data-mode="match" class="setup-mode-btn setup-card-active rounded-2xl p-4 text-center space-y-1 transition">
+            <div class="text-2xl">🤝</div>
+            <div class="font-black text-lg text-white">فاهمني</div>
+            <div class="text-[11px] font-bold text-purple-200/80">المتشابه يفوز</div>
+          </button>
+          <button type="button" data-mode="unique" class="setup-mode-btn setup-card-idle rounded-2xl p-4 text-center space-y-1 transition">
+            <div class="text-2xl">🦄</div>
+            <div class="font-black text-lg text-white">ماحد مثلي</div>
+            <div class="text-[11px] font-bold text-purple-200/80">المختلف يفوز</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Device Role -->
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold text-amber-200">هالجهاز</div>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" data-role="host" class="setup-role-btn setup-card-active rounded-2xl p-4 text-center space-y-1 transition">
+            <div class="font-black text-base text-white">شاشة عرض 📺</div>
+            <div class="text-[11px] font-semibold text-purple-200/80 leading-snug">تلفزيون أو لابتوب يعرض السؤال والإجابات، والحكم يتحكم منه</div>
+          </button>
+          <button type="button" data-role="player" class="setup-role-btn setup-card-idle rounded-2xl p-4 text-center space-y-1 transition">
+            <div class="font-black text-base text-white">ألعب منه 📱</div>
+            <div class="text-[11px] font-semibold text-purple-200/80 leading-snug">ادخل برمز الغرفة من جوالك بدون تمرير الجهاز</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Host-only settings -->
+      <div id="hostOnlySettings" class="space-y-4">
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-amber-200">عدد الجولات</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-rounds="10" class="round-btn seg-idle border rounded-xl py-2.5 font-black text-base transition">10</button>
+            <button type="button" data-rounds="15" class="round-btn seg-active border rounded-xl py-2.5 font-black text-base transition">15</button>
+            <button type="button" data-rounds="20" class="round-btn seg-idle border rounded-xl py-2.5 font-black text-base transition">20</button>
+          </div>
+          <p class="text-[11px] font-bold text-purple-200/75 text-center">
+            كل لاعب معه أرقام رهان من 1 إلى <span id="setupMaxWagerText">15</span>، وكل رقم يستخدمه مرة وحدة
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-amber-200">وقت الإجابة (ثانية)</div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" data-timer="30" class="timer-btn seg-idle border rounded-xl py-2 font-black text-sm transition">30</button>
+            <button type="button" data-timer="45" class="timer-btn seg-active border rounded-xl py-2 font-black text-sm transition">45</button>
+            <button type="button" data-timer="60" class="timer-btn seg-idle border rounded-xl py-2 font-black text-sm transition">60</button>
+            <button type="button" data-timer="90" class="timer-btn seg-idle border rounded-xl py-2 font-black text-sm transition">90</button>
+            <button type="button" data-timer="0" class="timer-btn seg-idle border rounded-xl py-2 font-black text-sm transition">بدون</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Join Inputs -->
+      <div id="playerJoinFields" class="hidden panel-dark rounded-2xl p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-amber-200 mb-1">رمز الغرفة (5 أرقام على التلفزيون)</label>
+          <input id="inputJoinCode" type="text" maxlength="5" inputmode="numeric" placeholder="57318"
+            class="w-full room-code-num text-center text-2xl font-black rounded-xl bg-[#1E0824] border border-white/20 focus:border-amber-400 focus:outline-none py-2.5 text-amber-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-amber-200 mb-1">اسمك</label>
+          <input id="inputJoinName" type="text" maxlength="18" placeholder="اكتب اسمك هنا"
+            class="w-full text-center text-lg font-extrabold rounded-xl bg-[#1E0824] border border-white/20 focus:border-amber-400 focus:outline-none py-2.5 text-white" />
+        </div>
+        <div id="joinError" class="hidden text-xs font-bold text-rose-300 text-center"></div>
+      </div>
+
+      <button id="btnOpenOrJoin" class="btn-gold w-full py-4 rounded-2xl text-xl">
+        افتح الغرفة
+      </button>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: HOST LOBBY (شاشة التلفزيون + QR)   -->
+    <!-- ========================================== -->
+    <section id="viewHostLobby" class="hidden max-w-2xl mx-auto space-y-5 anim-pop">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="hostModePill" class="px-3.5 py-1 rounded-full bg-[#FF3B6B] text-white text-xs font-black">
+          طور «فاهمني» 🤝
+        </span>
+        <span id="connStatusPill" class="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-amber-200">
+          وضع المعاينة التفاعلية
+        </span>
+      </div>
+
+      <!-- QR + Code Card (Cream) -->
+      <div class="panel-cream rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
+        <div class="text-center sm:text-right space-y-2 flex-1">
+          <div class="text-sm font-bold text-[#4A2652]">امسحوا الكود، أو ادخلوا الرابط واكتبوا الرمز</div>
+          <div id="lobbyRoomCode" class="room-code-num text-5xl font-black text-[#2A0E31]">57318</div>
+          <div id="lobbyJoinUrl" class="text-xs font-bold text-[#6E4578] break-all" dir="ltr">http://localhost:3000/?r=57318</div>
+        </div>
+        <div class="w-36 h-36 rounded-2xl bg-white p-2 shadow-inner border border-[#2A0E31]/10 flex items-center justify-center shrink-0">
+          <canvas id="qrCanvas" width="128" height="128" class="max-w-full h-auto"></canvas>
+          <img id="qrImgFallback" class="hidden w-full h-full object-contain" alt="QR Code" />
+        </div>
+      </div>
+
+      <!-- Invite Buttons -->
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnInviteWhatsApp" class="btn-wa rounded-2xl py-3.5 px-4 text-sm sm:text-base flex items-center justify-center gap-2">
+          <span>ادعُ ربعك بالواتساب</span>
+          <span>💬</span>
+        </button>
+        <button id="btnCopyInviteLink" class="panel-dark hover:bg-white/10 rounded-2xl py-3.5 px-4 text-sm sm:text-base font-black text-[#FFF6E0] transition">
+          انسخ الرابط
+        </button>
+      </div>
+
+      <!-- Preview Simulator Notice (shown only when NOT connected to live Socket.io server) -->
+      <div id="standaloneNotice" class="panel-dark rounded-2xl p-4 border-amber-400/35 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+          <b>معلومة سريعة:</b> لربط الجوالات الفعلية برمز الغرفة، شغّل ملف الخادم المرفق (<code>server.js</code>). ولتجربة التصميم الكامل الآن داخل المعاينة:
+        </div>
+        <button id="btnSimJoinPlayers" class="shrink-0 px-4 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#05241F] text-xs font-black transition">
+          + إدخال 4 لاعبين للتجربة
+        </button>
+      </div>
+
+      <!-- Players Joined List -->
+      <div class="panel-dark rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xl font-black text-white">اللاعبين (<span id="hostPlayersCount">0</span>)</h3>
+          <span class="text-xs font-bold text-purple-200/75">الحد الأقصى 20 لاعب</span>
+        </div>
+
+        <div id="hostPlayersList" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 min-h-[84px]"></div>
+
+        <div class="text-center space-y-2 pt-2">
+          <button id="btnHostStartGame" disabled class="btn-gold w-full py-4 rounded-2xl text-xl">
+            ابدأ الجولة 1 🚀
+          </button>
+          <div id="hostStartHint" class="text-xs font-bold text-amber-200/80">
+            ما دخل أحد للحين. خلهم يمسحون الكود (يحتاج 3 لاعبين على الأقل)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 4: QUESTION ACTIVE (TV + Phone)       -->
+    <!-- ========================================== -->
+    <section id="viewQuestion" class="hidden max-w-2xl mx-auto space-y-5 anim-pop">
+      <!-- Host Question View -->
+      <div id="hostQuestionBox" class="hidden space-y-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="px-4 py-1.5 rounded-full bg-white/10 font-black text-sm text-amber-300">
+            الجولة <span id="hqRound">1</span> / <span id="hqTotalRounds">15</span>
+          </div>
+          <div id="hqTimerBox" class="px-5 py-1.5 rounded-full bg-pink-500 text-white font-black text-lg shadow-lg">
+            ⏱ <span id="hqTimerVal">45</span>
+          </div>
+        </div>
+
+        <div class="question-cream-card rounded-3xl p-7 sm:p-10 text-center space-y-2">
+          <div id="hqModeLabel" class="text-xs font-black text-pink-600">طور «فاهمني» — اكتب اللي تتوقع أغلب الجماعة بيكتبونه</div>
+          <h2 id="hqQuestionText" class="text-2xl sm:text-4xl font-black text-[#2A0E31] leading-snug"></h2>
+        </div>
+
+        <div class="panel-dark rounded-3xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="font-black text-base text-white">حالة اللاعبين</div>
+            <div class="text-sm font-black text-teal-300"><span id="hqSubCount">0</span> / <span id="hqTotalPlayers">0</span> جاوبوا</div>
+          </div>
+          <div id="hqPlayerStatusGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button id="btnSimSubmitAll" class="hidden flex-1 py-3.5 rounded-2xl bg-teal-400 hover:bg-teal-300 text-[#05241F] font-black text-base transition">
+            📱 محاكاة إجابات اللاعبين أو جاوب بجوالك
+          </button>
+          <button id="btnHostForceReveal" class="btn-gold flex-1 py-3.5 rounded-2xl text-base">
+            اكشف الإجابات الآن 👀
+          </button>
+        </div>
+
+        <!-- Preview helper: Open simulated phone for player 1 -->
+        <div id="simPhoneSwitchBar" class="hidden panel-dark rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 border-teal-400/35">
+          <span class="text-xs font-bold text-teal-200">في وضع المعاينة: افتح شاشة جوال أحد اللاعبين للتجربة:</span>
+          <div id="simPhoneButtons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Player Phone View (Exact Screenshot 2 vibe!) -->
+      <div id="playerPhoneBox" class="hidden max-w-md mx-auto space-y-4">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <span id="ppAvatar" class="w-9 h-9 rounded-full flex items-center justify-center font-black text-[#2A0E31]"></span>
+            <div>
+              <div id="ppName" class="font-black text-sm text-white leading-tight"></div>
+              <div class="text-[11px] font-bold text-amber-300"><span id="ppScore">0</span> نقطة</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="ppTimer" class="hidden px-3 py-1 rounded-full bg-pink-500 text-white text-xs font-black">45</span>
+            <button id="btnBackToHostSim" class="hidden px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-purple-100">عودة للتلفزيون</button>
+          </div>
+        </div>
+
+        <div class="question-cream-card rounded-3xl p-6 text-center">
+          <h2 id="ppQuestionText" class="text-xl sm:text-2xl font-black text-[#2A0E31] leading-snug"></h2>
+        </div>
+
+        <form id="formPlayerAnswer" class="panel-dark rounded-3xl p-5 space-y-5">
+          <div>
+            <input id="ppAnswerInput" type="text" maxlength="40" autocomplete="off"
+              placeholder="اكتب إجابتك هنا..."
+              class="w-full rounded-2xl bg-[#1E0824] border-2 border-amber-400/70 focus:border-amber-300 focus:outline-none py-3.5 px-4 text-center text-xl font-black text-white placeholder:text-purple-200/40" />
+            <div id="ppError" class="hidden text-xs font-bold text-rose-300 text-center mt-2"></div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-black text-[#FFF6E0]">راهن برقم</span>
+              <span id="ppSelectedWagerLabel" class="text-xs font-extrabold text-amber-300">لم تختر بعد</span>
+            </div>
+            <div id="ppWagerGrid" class="grid grid-cols-5 gap-2.5"></div>
+            <div class="text-[11px] text-center font-bold text-purple-200/70">
+              الأرقام المشطوبة احترقت واستخدمتها في جولات سابقة
+            </div>
+          </div>
+
+          <button id="btnSubmitPlayerAnswer" type="submit" class="btn-gold w-full py-3.5 rounded-2xl text-lg">
+            ثبّت إجابتي
+          </button>
+        </form>
+
+        <!-- Submitted waiting state -->
+        <div id="ppWaitingCard" class="hidden panel-dark rounded-3xl p-8 text-center space-y-3">
+          <div class="text-5xl">🔒</div>
+          <div class="text-xl font-black text-amber-300">تم تثبيت إجابتك!</div>
+          <p class="text-sm font-bold text-purple-100/80">انتظر باقي اللاعبين وشاهد النتيجة على شاشة التلفزيون.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 5: REVEAL (كشف الإجابات)              -->
+    <!-- ========================================== -->
+    <section id="viewReveal" class="hidden max-w-2xl mx-auto space-y-5 anim-pop">
+      <div class="text-center space-y-2">
+        <div class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black">
+          الجولة <span id="revRound">1</span> / <span id="revTotalRounds">15</span>
+        </div>
+        <h2 id="revQuestionText" class="text-2xl sm:text-3xl font-black text-white"></h2>
+        <p id="revRuleNote" class="text-xs sm:text-sm font-bold text-purple-200/80"></p>
+      </div>
+
+      <!-- Merge banner for host -->
+      <div id="revMergeBanner" class="hidden rounded-2xl bg-amber-400 text-[#2A0E31] px-4 py-2.5 flex items-center justify-between gap-2 font-black text-sm shadow-xl">
+        <span>اخترت «<span id="revMergeLabel"></span>» — اضغط على إجابة أخرى للدمج</span>
+        <button id="btnRevCancelMerge" class="px-3 py-1 rounded-xl bg-[#2A0E31]/15 text-xs">إلغاء</button>
+      </div>
+
+      <div id="revGroupsList" class="space-y-4"></div>
+
+      <div id="revHostControls" class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button id="btnCommitReveal" class="btn-gold flex-1 py-4 rounded-2xl text-lg">
+          اعتماد النقاط وعرض الترتيب 🏆
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 6: STANDINGS & FINAL                  -->
+    <!-- ========================================== -->
+    <section id="viewStandings" class="hidden max-w-xl mx-auto space-y-5 anim-pop">
+      <div class="text-center space-y-1">
+        <div class="text-xs font-extrabold text-amber-300">الترتيب بعد الجولة <span id="stRound">1</span></div>
+        <h2 class="text-3xl font-black text-white">الأكثر فهماً للجماعة 👑</h2>
+      </div>
+      <div id="standingsRows" class="space-y-2.5"></div>
+      <button id="btnNextRoundHost" class="btn-gold w-full py-4 rounded-2xl text-lg">
+        ابدأ الجولة التالية ➡️
+      </button>
+    </section>
+
+    <section id="viewFinal" class="hidden max-w-xl mx-auto space-y-5 anim-pop">
+      <div class="panel-dark rounded-3xl p-6 text-center space-y-3">
+        <div class="text-5xl">🏆🎉</div>
+        <h2 class="text-3xl font-black text-white">انتهت اللعبة!</h2>
+        <div id="finalWinnerLabel" class="text-lg font-black text-amber-300"></div>
+        <div id="finalPodium" class="flex items-end justify-center gap-3 pt-5"></div>
+      </div>
+      <div id="finalAllRows" class="space-y-2"></div>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="btnFinalReplay" class="btn-gold flex-1 py-3.5 rounded-2xl text-base">لعب مرة أخرى ↻</button>
+        <button id="btnFinalHome" class="panel-dark flex-1 py-3.5 rounded-2xl text-base font-black text-white">الرئيسية</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rules Modal -->
+  <div id="modalRules" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="panel-dark rounded-3xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-amber-300">القوانين بالتفصيل</h3>
+        <button id="btnCloseRules" class="w-8 h-8 rounded-full bg-white/10 font-bold">✕</button>
+      </div>
+      <div class="space-y-2.5 text-sm font-semibold text-[#FFF6E0]/90 leading-relaxed">
+        <p><b>1. الرهان وحرق الأرقام:</b> كل لاعب معه أرقام من <b>1 إلى عدد الجولات</b> (10 أو 15 أو 20). كل جولة تراهن برقم، <b>والرقم ينحرق سواء فزت أو خسرت</b> ولا تقدر تستخدمه مرة ثانية!</p>
+        <p><b>2. طور «فاهمني»:</b> أكبر مجموعة إجاباتها متشابهة (لاعبان أو أكثر) تاخذ رقم رهان كل لاعب فيها.</p>
+        <p><b>3. طور «ماحد مثلي»:</b> كل لاعب إجابته وحيدة ما كتبها أحد غيره ياخذ رقم رهانه.</p>
+        <p><b>4. اللعب الجماعي:</b> شاشة العرض (التلفزيون) تفتح الغرفة برمز 5 أرقام وQR، وكل لاعب يدخل من جواله بدون تمرير الجهاز.</p>
+      </div>
+      <button id="btnGotRules" class="btn-gold w-full py-3 rounded-2xl">فهمت، يلا نلعب!</button>
+    </div>
+  </div>
+
+  <!-- Optional Socket.io client (loads only when served from server.js) -->
+  <script src="/socket.io/socket.io.js" onerror="window.__NO_SOCKET__=true"></script>
+
+  <script>
+    (() => {
+      const QUESTIONS_BANK = ["اذكر شيء تلقاه بالحمام", "اذكر شيء دايماً يضيع منك في البيت", "اذكر شيء تلقاه في درج المطبخ", "اذكر شيء تلقاه في شنطة السفر", "اذكر آلة أو جهاز كهربائي ما تستغني عنه في البيت", "اذكر شيء تلقاه على طاولة الصالة", "اذكر شيء تلقاه تحت السرير", "اذكر شيء لازم يكون معك إذا طلعت من البيت", "اذكر شيء تلقاه في الثلاجة دايماً", "اذكر شيء تلقاه في جيب البنطلون أو الثوب", "اذكر شيء تلقاه في الحوش أو البلكونة", "اذكر شيء تلقاه في غرفة النوم غير السرير", "اذكر شيء تلقاه في الفريزر", "اذكر شيء تلقاه فوق الدولاب", "اذكر شيء تلقاه في درج الكومودينو", "اذكر شيء تلقاه في شنطة اليد", "اذكر شيء تلقاه عند باب البيت", "اذكر شيء تلقاه في الممر أو الصالة", "اذكر شيء تستخدمه لتنظيف البيت", "اذكر شيء تلقاه في صندوق العدة", "اذكر شيء ينكسر بسرعة في البيت", "اذكر شيء يطلع صوت مزعج في البيت", "اذكر شيء دايماً يخلص وما تدري عنه", "اذكر شيء تبحث عنه أول ما تصحى من النوم", "اذكر شيء تسويه قبل ما تنام مباشرة", "اذكر شيء تسويه إذا طفت الكهرباء", "اذكر شيء تسويه أول ما ترجع من الدوام أو المدرسة", "اذكر شيء تسويه إذا كنت طفشان بالبيت", "اذكر شيء تستخدمه وقت المطر أو البرد", "اذكر شيء تستخدمه وقت الحر الشديد", "اذكر قطعة أثاث ثقيلة في البيت", "اذكر شيء لونه أبيض في المطبخ", "اذكر شيء تلقاه في الصالة وقت جمعة الأهل", "اذكر شيء ينحط على الكنبة", "اذكر شيء يتعلق على الجدار", "اذكر شيء تلقاه على التسريحة", "اذكر شيء تلقاه في غسالة الملابس", "اذكر شيء دايماً ينسون يطفونه في البيت", "اذكر شيء دايماً يصير فيه عطل فجأة", "اذكر شيء لازم يتبدل كل فترة في البيت", "اذكر شيء يخرب الديكور لو كان مكانه غلط", "اذكر رائحة حلوة في البيت", "اذكر رائحة ما تحبها في البيت", "اذكر شيء صغير بس مهم جداً في البيت", "اذكر شيء تلقاه في بيت كل جدة", "اذكر شيء تلقاه في المطبخ وتخاف تحرق نفسك به", "اذكر شيء تاخذه معك لو طلعت كشتة أو بر", "اذكر شيء تحطه على سفرة رمضان", "اذكر شيء دايماً يكون على سفرة الفطور", "اذكر شيء يجمعونه الناس في علبة واحدة", "اذكر أكلة شعبية سعودية الكل يحبها", "اذكر مشروب تشربه الصباح", "اذكر فاكهة لونها أحمر", "اذكر شيء تحطه على البيتزا", "اذكر وجبة سريعة تطلبها آخر الليل", "اذكر حلويات تقدم مع القهوة العربية", "اذكر نوع عصير تطلبه في المطعم", "اذكر خضار ما يحبونها الأطفال", "اذكر فاكهة صيفية باردة ومنعشة", "اذكر شيء ينحط داخل الساندوتش", "اذكر نوع شوربة مشهور", "اذكر صوص أو صلصة تطلبها مع البطاطس", "اذكر أكلة تاكلها باليد بدون ملعقة", "اذكر شيء حلو تاكله وأنت تتابع فيلم", "اذكر نوع جبن مشهور", "اذكر بهار أو توابل تلقاها بكل مطبخ", "اذكر نوع خبز أو معجنات", "اذكر أكلة تطلبها إذا كنت مستعجل", "اذكر أكلة دسمة تنوم بعدها على طول", "اذكر نوع آيسكريم أو نكهة مشهورة", "اذكر نوع مكسرات تلقاه بالضيافة", "اذكر مشروب بارد ينعش بالصيف", "اذكر مشروب دافي تشربه بالشتاء", "اذكر فاكهة فيها بذور كثيرة", "اذكر شيء ينحط مع الشاي", "اذكر أكلة إيطالية معروفة", "اذكر أكلة خليجية مشهورة", "اذكر أكلة شامية الكل يعرفها", "اذكر أكلة مصرية مشهورة", "اذكر شيء تشتريه من المخبز الصباح", "اذكر نوع سلطة مشهور", "اذكر فطور خليجي أصيل", "اذكر شيء طعمه حامض جداً", "اذكر شيء طعمه حار يلسع", "اذكر شيء ينشوي على الفحم", "اذكر شيء مقلي ومقرمش", "اذكر نوع تمر مشهور في السعودية", "اذكر نكهة شيبس يفضلها الناس", "اذكر نوع شوكولاتة مشهور", "اذكر شيء تلقاه في بقالة الحارة", "اذكر شيء تاكله في السينما", "اذكر شيء دايماً ينقص على السفرة", "اذكر أكلة تسويها إذا ما في شيء بالثلاجة", "اذكر شيء تحطه فوق البانكيك أو الوافل", "اذكر شيء يزينون فيه الكيك", "اذكر أكلة ريحتها تفوح بالبيت كله", "اذكر فاكهة لازم تقشرها قبل ما تاكلها", "اذكر نوع لحم أو بحريات مشهور بالمطاعم", "اذكر شيء ينشرب بارد جداً بالصيف من الكافيه", "اذكر وجبة فطور سريعة للدوام", "اذكر مدينة سياحية الناس تسافر لها بالصيف", "اذكر مكان تطلع له بالويكند مع الأهل أو الأصحاب", "اذكر لون سيارة منتشر في الشوارع", "اذكر شيء تلقاه في المطار", "اذكر شيء تلقاه في السيارة", "اذكر دولة مشهورة بالسياحة في أوروبا", "اذكر دولة عربية تشتهر بالسياحة", "اذكر شيء يصير في الزحمة ويزعجك", "اذكر شيء تاخذه معك في رحلة برية طويلة", "اذكر مكان هادئ تحب تجلس فيه", "اذكر شيء تلقاه في الفندق", "اذكر شيء لازم تتأكد منه قبل ما تسافر", "اذكر وسيلة مواصلات غير السيارة", "اذكر مدينة سعودية ساحلية", "اذكر مدينة سعودية باردة بالصيف", "اذكر شيء تلقاه في محطة البنزين", "اذكر شيء ينباع في استراحة الطريق", "اذكر مكان تروح له إذا بغيت تتمشى", "اذكر شيء يضيع في المطار أو السفر", "اذكر شيء تحطه في شنطة السيارة", "اذكر عاصمة دولة عالمية مشهورة", "اذكر جزيرة سياحية معروفة", "اذكر شيء تلقاه في المول التجاري", "اذكر شيء تشوفه على الطريق السريع", "اذكر شيء لازم تشيك عليه قبل سفر السيارة", "اذكر منطقة سياحية مشهورة داخل السعودية", "اذكر شيء يرفع ضغطك أثناء القيادة", "اذكر هدية تشتريها من السفر (سوفنير)", "اذكر ماركة سيارات مشهورة في الخليج", "اذكر شيء تلقاه على شاطئ البحر", "اذكر مكان يروحون له الناس أول ما ينزل المطر", "اذكر شيء تشوفه بالطيارة", "اذكر صوت تسمعه بالشارع دايماً", "اذكر مكان تشتري منه قهوة وأنت بالطريق", "اذكر شيء تتمنى تلقاه في كل مطعم", "اذكر شيء تحرص عليه إذا حجزت فندق", "اذكر مكان تتجمع فيه العيلة في العيد", "اذكر مكان تروح له مع أصحابك بالليل", "اذكر شيء تلقاه في الحديقة العامة", "اذكر شيء يذكرك بريحة البحر", "اذكر بلد تشتهر بأكلها اللذيذ", "اذكر بلد تشتهر بالثلوج والبرد", "اذكر شيء تسويه إذا كان عندك ترانزيت طويل", "اذكر شيء تحطه في الدرج الأمامي للسيارة", "اذكر سبب يخليك تتأخر عن موعد الطيارة", "اذكر شيء تلقاه في الكافيه المختص", "اذكر مدينة مشهورة بناطحات السحاب", "اذكر مكان قديم أو تراثي في السعودية", "اذكر شيء ما يعجبك في السفر بالطيارة", "اذكر شيء لازم تشتريه من السوق الشعبي", "اذكر تطبيق تفتحه أول ما تصحى من النوم", "اذكر شيء تحطه في مفضلة الجوال", "اذكر لعبة إلكترونية مشهورة", "اذكر شيء يسويه الناس إذا فصل النت فجأة", "اذكر نوع من الأجهزة الإلكترونية تحب تقتنيه", "اذكر سبب يخلي بطارية الجوال تخلص بسرعة", "اذكر شيء تكتبه في بحث قوقل دايماً", "اذكر شيء تحطه في خلفية جوالك", "اذكر شيء يزعجك في قروبات الواتساب", "اذكر ميزة تحبها في الجوالات الجديدة", "اذكر مسلسل عربي أو خليجي قديم الكل يذكره", "اذكر نوع أفلام تحب تتابعه", "اذكر شيء تلقاه في شاشة التلفزيون الذكي", "اذكر شيء تسويه إذا صار جوالك 1%", "اذكر شيء تشتريه أونلاين بكثرة", "اذكر شيء تشوفه في اليوتيوب دايماً", "اذكر رياضة مشهورة في العالم", "اذكر فريق كرة قدم عالمي مشهور", "اذكر نادي كرة قدم سعودي مشهور", "اذكر لاعب كرة قدم عالمي يعرفه الجميع", "اذكر رياضة تلعب بالكرة غير كرة القدم", "اذكر شيء تلقاه في النادي الرياضي (الجيم)", "اذكر شيء تلقاه في ملعب كرة القدم", "اذكر لعبة جماعية تلعبونها بالاستراحة", "اذكر لعبة ورق (كوتشينة) أو لوحية مشهورة", "اذكر هواية يمارسها الناس في وقت الفراغ", "اذكر شيء تحب تصوره بجوالك", "اذكر شيء تندم عليه بعد ما ترسل رسالة", "اذكر شيء ينحط في قائمة المشتريات الإلكترونية", "اذكر جهاز ذكي تلبسه باليد أو الأذن", "اذكر تطبيق للتوصيل أو الطلبات", "اذكر تطبيق للخرائط أو الملاحة", "اذكر شيء يضحكك في مقاطع السوشيال ميديا", "اذكر شيء يخليك تكتم شخص في الواتساب", "اذكر شيء تسويه إذا طاح جوالك على الشاشة", "اذكر لون كفر جوال منتشر", "اذكر سبب يخلي الشخص يغير جواله", "اذكر شيء تسمعه في البودكاست أو السيارة", "اذكر آلة موسيقية مشهورة", "اذكر نوع قناة تلفزيونية تتابعها العيلة", "اذكر شيء لازم يكون معك وقت التمرين", "اذكر حركة رياضية مشهورة بالتمارين", "اذكر شيء يسويه الجمهور بالملعب", "اذكر جائزة رياضية أو عالمية مشهورة", "اذكر شخصية كرتونية قديمة يحبها الكل", "اذكر شيء تحبه في ألعاب البلايستيشن", "اذكر سبب يخلي النت بطيء بالبيت", "اذكر كلمة سر شائعة (ولكن لا تستخدمها!)", "اذكر شيء يضايقك وقت مكالمة الفيديو", "اذكر تطبيق تستعمله للتعديل على الصور", "اذكر عذر مشهور للتأخير عن الدوام أو المدرسة", "اذكر مادة دراسية كانت صعبة بالمدرسة", "اذكر شيء تلقاه في مكتب العمل أو الدراسة", "اذكر مهنة يحلم فيها الأطفال وهم صغار", "اذكر شيء لازم تسويه قبل مقابلة العمل", "اذكر شيء يصير في اجتماعات العمل ويزعجك", "اذكر شيء تلقاه في شنطة الطالب المدرسية", "اذكر شيء تسويه أول ما تخلص اختبار مهم", "اذكر شيء تستخدمه وقت المذاكرة", "اذكر شيء يضيع في المكتب دايماً", "اذكر شيء يقوله المعلم للطالب دايماً", "اذكر شيء ينقال في الإذاعة المدرسية", "اذكر هدية تشتريها لصاحبك بسرعة", "اذكر هدية كلاسيكية للنجاح أو التخرج", "اذكر شيء لازم يكون موجود في حفلة زواج", "اذكر شيء توزعه بالعيد على الصغار", "اذكر شيء تسويه أول يوم العيد", "اذكر عطر أو بخور مشهور بالمناسبات", "اذكر شيء تشتريه من الصيدلية", "اذكر شيء تلقاه في عيادة طبيب الأسنان", "اذكر شيء تلقاه في المستشفى", "اذكر شيء تسويه إذا جاك صداع", "اذكر شيء يقوله الدكتور للمريض دايماً", "اذكر شيء تلبسه في المناسبات الرسمية", "اذكر شيء لازم تجهزه قبل رمضان", "اذكر شيء تحبه في ليالي رمضان", "اذكر شيء يشيلونه الناس في العزيمة", "اذكر شيء يقوله المضيف للضيوف دايماً", "اذكر جملة مشهورة يقولونها الأمهات", "اذكر جملة مشهورة يقولونها الآباء", "اذكر شيء يزعجك في المدرسة قديماً", "اذكر نوع قلم تستخدمه دايماً", "اذكر شيء تلقاه في المقصف المدرسي", "اذكر شيء يسويه الطالب إذا ما حل الواجب", "اذكر شيء تتفاجأ منه لما تشوف راتبك", "اذكر شيء تدفع عليه فلوسك دايماً وتندم", "اذكر شيء تشتريه إذا نزل الراتب", "اذكر شيء تسويه في يوم الإجازة الرسمي", "اذكر صفة لازم تكون في المدير الناجح", "اذكر صفة تحبها في زميل العمل", "اذكر شيء يطير نومك قبل الدوام", "اذكر شيء يرفع معنوياتك صباح الدوام", "اذكر لغة تتمنى تتعلمها", "اذكر مهارة تتمنى تتقنها بسرعة", "اذكر تخصص جامعي مطلوب جداً", "اذكر شيء تخاف تنساه قبل ما تطلع من الدوام", "اذكر شيء تحتفل فيه مع ربعك", "اذكر لون بدلة أو فستان أنيق للمناسبات", "اذكر شيء ينقال في رسائل التهنئة", "اذكر شيء يذكرك بأيام الطفولة", "اذكر حيوان تشوفه في حديقة الحيوان", "اذكر شيء يخافون منه أغلب الناس", "اذكر صوت يزعجك وأنت نايم", "اذكر حيوان أليف يربونه في البيت", "اذكر حشرة تكره تشوفها بالبيت", "اذكر طائر مشهور في السماء أو الطبيعة", "اذكر كائن بحري يعيش في البحر", "اذكر حيوان معروف بسرعته", "اذكر حيوان معروف ببطئه", "اذكر حيوان صحراوي مشهور", "اذكر شيء تلقاه في الصحراء", "اذكر شيء تلقاه في الغابة", "اذكر لون تحس إنه مريح للعين", "اذكر فصل من فصول السنة تحبه", "اذكر ظاهرة طبيعية تخوف شوي", "اذكر كوكب من كواكب المجموعة الشمسية", "اذكر شيء تشوفه في السماء بالليل", "اذكر نوع ورد أو زهرة مشهورة", "اذكر شيء لونه أخضر في الطبيعة", "اذكر شيء لونه أصفر في الحياة اليومية", "اذكر معدن أو حجر كريم مشهور", "اذكر صفة تحبها في الصديق الحقيقي", "اذكر صفة تنفر منها في الناس", "اذكر شيء يخليك تبتسم بدون سبب", "اذكر شيء يخليك تعصب بسرعة", "اذكر قرار دايماً تأجله لبكرة", "اذكر عادة صحية نفسك تلتزم فيها", "اذكر عادة مزعجة ودك تبطلها", "اذكر شيء تحس إن وقته يطير بسرعة", "اذكر شيء تحس إن وقته ما يمشي أبداً", "اذكر كلمة عربية حلوة تستخدمها يومياً", "اذكر كلمة عامية سعودية أو خليجية مشهورة", "اذكر مثل شعبي الكل يعرفه", "اذكر شيء مستحيل تعيره لأحد", "اذكر شيء لو لقيته في جيبك تفرح", "اذكر شيء يذكرك بريحة الشتاء", "اذكر شيء يذكرك بإجازة الصيف", "اذكر شيء تلقاه في الصالون أو الحلاق", "اذكر شيء تشتريه من محل الورد", "اذكر شيء تشتريه من المكتبة", "اذكر شيء تلقاه في صالون التجميل أو العطور", "اذكر شيء تتمنى يصير في المستقبل القريب", "اذكر قوة خارقة تتمنى لو كانت عندك", "اذكر شيء تاخذه معك لو انقطعت في جزيرة", "اذكر شخص مشهور (عربي أو عالمي) يعرفه الجميع", "اذكر شيء تسويه إذا ربحت مليون ريال", "اذكر شيء تحب تسويه لحالك بهدوء", "اذكر شيء لا يمكن تخرج بدونه في عز الصيف", "اذكر رقم حظ أو رقم يفضله أغلب الناس", "اذكر سؤال دايماً يسألونه الناس لبعض أول مرة"];
+      const AVATAR_COLORS = ['#FFD13B', '#00D1B2', '#FF5E7E', '#A78BFA', '#38BDF8', '#4ADE80', '#FB923C', '#F472B6'];
+      const SIM_NAMES = ['فهد', 'سارة', 'محمد', 'نورة'];
+
+      let socket = null;
+      let isLiveServer = false;
+      let isMuted = false;
+      let audioCtx = null;
+      let timerInterval = null;
+
+      const state = {
+        view: 'home',
+        role: 'host', // 'host' | 'player'
+        mode: 'match', // 'match' | 'unique'
+        totalRounds: 15,
+        timerSeconds: 45,
+        roomCode: '57318',
+        myPlayerId: null,
+        selectedWager: null,
+        selectedMergeId: null,
+        // Room snapshot (from server or local simulation)
+        room: {
+          code: '57318',
+          mode: 'match',
+          totalRounds: 15,
+          timerSeconds: 45,
+          currentRound: 1,
+          phase: 'lobby',
+          question: '',
+          deadlineTs: null,
+          players: [],
+          submittedCount: 0,
+          groups: [],
+          winningGroupIds: [],
+          roundQuestions: []
+        },
+        // Local simulation internals
+        simSubmissions: [],
+        simActivePhonePlayerId: null,
+        simRoundCommitted: false
+      };
+
+      const $ = id => document.getElementById(id);
+
+      function playTone(freq, dur = 0.1, type = 'triangle', vol = 0.07, delay = 0) {
+        if (isMuted) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+          g.gain.setValueAtTime(0.001, audioCtx.currentTime + delay);
+          g.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + delay + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(audioCtx.currentTime + delay);
+          o.stop(audioCtx.currentTime + delay + dur + 0.02);
+        } catch (e) {}
+      }
+
+      const sfx = {
+        click: () => playTone(520, 0.08),
+        ok: () => { playTone(523, 0.09); playTone(784, 0.13, 'sine', 0.08, 0.06); },
+        err: () => playTone(190, 0.16, 'sawtooth', 0.06),
+        reveal: () => { playTone(392, 0.1); playTone(523, 0.12, 'triangle', 0.08, 0.08); playTone(659, 0.2, 'sine', 0.09, 0.16); },
+        win: () => [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.09, i * 0.09))
+      };
+
+      function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._tm);
+        t._tm = setTimeout(() => t.classList.add('hidden'), 2600);
+      }
+
+      function normalizeArabic(text) {
+        return String(text || '').trim().toLowerCase()
+          .replace(/[\u064B-\u065F\u0670]/g, '').replace(/ـ/g, '')
+          .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+          .replace(/[^\u0600-\u06FFa-z0-9\s]/g, '').replace(/\s+/g, ' ')
+          .split(' ').map(w => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w)).join(' ').trim();
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      function showView(id) {
+        ['viewHome', 'viewSetup', 'viewHostLobby', 'viewQuestion', 'viewReveal', 'viewStandings', 'viewFinal'].forEach(v => {
+          $(v).classList.add('hidden');
+        });
+        $(id).classList.remove('hidden');
+        const inRound = ['viewQuestion', 'viewReveal', 'viewStandings'].includes(id);
+        $('topRoundBadge').classList.toggle('hidden', !inRound);
+        $('topRoundText').textContent = `${state.room.currentRound} / ${state.room.totalRounds}`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function fireConfetti(big = false) {
+        if (typeof confetti !== 'function') return;
+        confetti({ particleCount: big ? 120 : 50, spread: big ? 80 : 55, origin: { y: 0.6 } });
+      }
+
+      // Try initializing Socket.io if served from server.js
+      if (typeof io === 'function' && !window.__NO_SOCKET__) {
+        try {
+          socket = io({ transports: ['websocket', 'polling'], reconnectionAttempts: 2 });
+          socket.on('connect', () => {
+            isLiveServer = true;
+            $('liveModeBadge').textContent = 'متصل مباشر 🌐';
+            $('connStatusPill').textContent = 'خادم مباشر — كل لاعب بجواله';
+            $('standaloneNotice').classList.add('hidden');
+          });
+          socket.on('room:state', (room) => {
+            state.room = room;
+            renderFromRoomState();
+          });
+        } catch (e) {
+          isLiveServer = false;
+        }
+      }
+
+      async function renderQr(url) {
+        const canvas = $('qrCanvas');
+        const img = $('qrImgFallback');
+        if (isLiveServer) {
+          try {
+            const res = await fetch(`/api/qr?url=${encodeURIComponent(url)}`);
+            const data = await res.json();
+            if (data.dataUrl) {
+              canvas.classList.add('hidden');
+              img.src = data.dataUrl;
+              img.classList.remove('hidden');
+              return;
+            }
+          } catch (e) {}
+        }
+        if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+          canvas.classList.remove('hidden');
+          img.classList.add('hidden');
+          window.QRCode.toCanvas(canvas, url, { width: 128, margin: 1, color: { dark: '#2A0E31', light: '#FFFFFF' } }, () => {});
+        }
+      }
+
+      function getWinningGroupIdsLocal(room) {
+        if (room.mode === 'unique') {
+          return room.groups.filter(g => g.items.length === 1).map(g => g.id);
+        }
+        const matched = room.groups.filter(g => g.items.length >= 2);
+        if (!matched.length) return [];
+        const maxLen = Math.max(...matched.map(g => g.items.length));
+        return matched.filter(g => g.items.length === maxLen).map(g => g.id);
+      }
+
+      function buildAutoGroupsLocal(subs) {
+        const map = new Map();
+        let gid = 1;
+        subs.forEach(s => {
+          const key = s.normalized || s.answer;
+          if (!map.has(key)) map.set(key, { id: gid++, label: s.answer, items: [] });
+          map.get(key).items.push({ playerId: s.playerId, playerName: s.playerName, color: s.color, answer: s.answer, wager: s.wager });
+        });
+        return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length);
+      }
+
+      function startCountdownLoop() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          const deadline = state.room.deadlineTs;
+          if (!deadline || state.room.phase !== 'question') {
+            clearInterval(timerInterval);
+            return;
+          }
+          const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+          $('hqTimerVal').textContent = left;
+          $('ppTimer').textContent = `${left}ث`;
+          if (left === 0 && !isLiveServer && state.room.phase === 'question') {
+            clearInterval(timerInterval);
+            simForceReveal();
+          }
+        }, 250);
+      }
+
+      // ==========================================
+      // RENDERING BASED ON ROOM PHASE
+      // ==========================================
+      function renderFromRoomState() {
+        const r = state.room;
+        if (r.phase === 'lobby') {
+          if (state.role === 'host') {
+            renderHostLobby();
+            showView('viewHostLobby');
+          } else {
+            showToast('دخلت الغرفة! انتظر المضيف يبدأ الجولة.');
+          }
+          return;
+        }
+        if (r.phase === 'question') {
+          state.selectedMergeId = null;
+          renderQuestionView();
+          showView('viewQuestion');
+          if (r.deadlineTs) startCountdownLoop();
+          return;
+        }
+        if (r.phase === 'reveal') {
+          clearInterval(timerInterval);
+          renderRevealView();
+          showView('viewReveal');
+          return;
+        }
+        if (r.phase === 'standings') {
+          renderStandingsView();
+          showView('viewStandings');
+          return;
+        }
+        if (r.phase === 'final') {
+          renderFinalView();
+          showView('viewFinal');
+          return;
+        }
+      }
+
+      async function renderHostLobby() {
+        const r = state.room;
+        $('hostModePill').textContent = r.mode === 'match' ? 'طور «فاهمني» 🤝' : 'طور «ماحد مثلي» 🦄';
+        $('hostModePill').className = r.mode === 'match'
+          ? 'px-3.5 py-1 rounded-full bg-[#FF3B6B] text-white text-xs font-black'
+          : 'px-3.5 py-1 rounded-full bg-teal-400 text-[#05241F] text-xs font-black';
+        $('lobbyRoomCode').textContent = r.code;
+
+        let base = window.location.origin;
+        if (isLiveServer) {
+          try {
+            const res = await fetch('/api/base-url');
+            const d = await res.json();
+            if (d.baseUrl) base = d.baseUrl;
+          } catch (e) {}
+        } else {
+          base = 'https://anta-fahimni.local';
+        }
+        const joinUrl = `${base}/?r=${r.code}`;
+        $('lobbyJoinUrl').textContent = joinUrl;
+        renderQr(joinUrl);
+
+        const count = r.players.length;
+        $('hostPlayersCount').textContent = count;
+        $('btnHostStartGame').disabled = count < 3;
+        $('hostStartHint').textContent = count < 3
+          ? (count === 0 ? 'ما دخل أحد للحين. خلهم يمسحون الكود (يحتاج 3 لاعبين على الأقل)' : `باقي ${3 - count} للبدء`)
+          : `جاهزين! ${count} لاعبين × ${r.totalRounds} جولة`;
+
+        const list = $('hostPlayersList');
+        if (count === 0) {
+          list.innerHTML = `<div class="col-span-full text-center py-6 text-sm font-bold text-purple-200/60">بانتظار انضمام اللاعبين...</div>`;
+        } else {
+          list.innerHTML = r.players.map(p => `
+            <div class="rounded-2xl bg-[#1E0824] border border-white/10 px-3 py-2.5 flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-black text-sm text-[#2A0E31]" style="background:${p.color}">
+                ${escapeHtml(p.name.charAt(0))}
+              </div>
+              <div class="font-extrabold text-sm text-white truncate">${escapeHtml(p.name)}</div>
+            </div>
+          `).join('');
+        }
+      }
+
+      function renderQuestionView() {
+        const r = state.room;
+        const showPhone = state.role === 'player' || (!isLiveServer && state.simActivePhonePlayerId);
+        $('hostQuestionBox').classList.toggle('hidden', showPhone);
+        $('playerPhoneBox').classList.toggle('hidden', !showPhone);
+
+        if (!showPhone) {
+          $('hqRound').textContent = r.currentRound;
+          $('hqTotalRounds').textContent = r.totalRounds;
+          $('hqModeLabel').textContent = r.mode === 'match'
+            ? 'طور «فاهمني» — اكتب اللي تتوقع أغلب الجماعة بيكتبونه'
+            : 'طور «ماحد مثلي» — دوّر على إجابة وحيدة ومحد ينتبه لها';
+          $('hqQuestionText').textContent = r.question;
+          $('hqTimerBox').classList.toggle('hidden', !r.timerSeconds);
+          $('hqSubCount').textContent = r.submittedCount;
+          $('hqTotalPlayers').textContent = r.players.length;
+          $('hqPlayerStatusGrid').innerHTML = r.players.map(p => `
+            <div class="rounded-2xl px-3 py-2 flex items-center justify-between gap-2 border ${p.submitted ? 'bg-teal-400/20 border-teal-400/50' : 'bg-[#1E0824] border-white/10'}">
+              <span class="font-bold text-sm truncate">${escapeHtml(p.name)}</span>
+              <span class="text-xs font-black ${p.submitted ? 'text-teal-300' : 'text-purple-200/50'}">${p.submitted ? 'ثبّت ✓' : '...'}</span>
+            </div>
+          `).join('');
+
+          $('btnSimSubmitAll').classList.toggle('hidden', isLiveServer);
+          $('simPhoneSwitchBar').classList.toggle('hidden', isLiveServer);
+          if (!isLiveServer) {
+            $('simPhoneButtons').innerHTML = r.players.map(p => `
+              <button type="button" data-sim-phone="${p.id}" class="px-2.5 py-1 rounded-lg text-xs font-black ${p.submitted ? 'bg-white/10 text-purple-200/50' : 'bg-amber-400 text-[#2A0E31]'}">
+                ${escapeHtml(p.name)} ${p.submitted ? '✓' : '📱'}
+              </button>
+            `).join('');
+            $('simPhoneButtons').querySelectorAll('[data-sim-phone]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                state.simActivePhonePlayerId = btn.dataset.simPhone;
+                state.selectedWager = null;
+                sfx.click();
+                renderQuestionView();
+              });
+            });
+          }
+        } else {
+          const activePid = isLiveServer ? state.myPlayerId : state.simActivePhonePlayerId;
+          const me = r.players.find(p => p.id === activePid);
+          if (!me) return;
+          $('ppAvatar').textContent = me.name.charAt(0);
+          $('ppAvatar').style.background = me.color;
+          $('ppName').textContent = me.name;
+          $('ppScore').textContent = me.score;
+          $('ppQuestionText').textContent = r.question;
+          $('ppTimer').classList.toggle('hidden', !r.timerSeconds);
+          $('btnBackToHostSim').classList.toggle('hidden', isLiveServer);
+
+          if (me.submitted) {
+            $('formPlayerAnswer').classList.add('hidden');
+            $('ppWaitingCard').classList.remove('hidden');
+          } else {
+            $('formPlayerAnswer').classList.remove('hidden');
+            $('ppWaitingCard').classList.add('hidden');
+            renderBurnableWagerGrid(r.totalRounds, me.usedWagers || []);
+          }
+        }
+      }
+
+      function renderBurnableWagerGrid(maxN, usedWagers) {
+        const grid = $('ppWagerGrid');
+        grid.innerHTML = '';
+        for (let i = 1; i <= maxN; i++) {
+          const burned = usedWagers.includes(i);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = i;
+          btn.disabled = burned;
+          btn.className = `chip-btn text-base sm:text-lg ${burned ? 'burned' : (state.selectedWager === i ? 'selected' : '')}`;
+          if (!burned) {
+            btn.addEventListener('click', () => {
+              state.selectedWager = i;
+              sfx.click();
+              $('ppSelectedWagerLabel').textContent = `رهانك المختار: ${i}`;
+              grid.querySelectorAll('.chip-btn').forEach(b => {
+                if (!b.disabled) b.classList.toggle('selected', Number(b.textContent) === i);
+              });
+            });
+          }
+          grid.appendChild(btn);
+        }
+        $('ppSelectedWagerLabel').textContent = state.selectedWager ? `رهانك المختار: ${state.selectedWager}` : 'لم تختر بعد';
+      }
+
+      function renderRevealView() {
+        const r = state.room;
+        $('revRound').textContent = r.currentRound;
+        $('revTotalRounds').textContent = r.totalRounds;
+        $('revQuestionText').textContent = r.question;
+        $('revRuleNote').textContent = r.mode === 'match'
+          ? 'طور «فاهمني»: أكبر مجموعة متشابهة (2+) تاخذ رهانها! اضغط على أي مجموعتين لدمجهما.'
+          : 'طور «ماحد مثلي»: كل إجابة وحيدة تاخذ رهانها!';
+
+        const winners = new Set(r.winningGroupIds || []);
+        const banner = $('revMergeBanner');
+        if (state.selectedMergeId !== null && state.role === 'host') {
+          const src = r.groups.find(g => g.id === state.selectedMergeId);
+          if (src) {
+            $('revMergeLabel').textContent = src.label;
+            banner.classList.remove('hidden');
+          } else banner.classList.add('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const isHost = state.role === 'host';
+        $('revHostControls').classList.toggle('hidden', !isHost);
+
+        $('revGroupsList').innerHTML = r.groups.map(g => {
+          const isWin = winners.has(g.id);
+          const isSel = state.selectedMergeId === g.id;
+          const badgeText = r.mode === 'match'
+            ? (isWin ? `فاهمين بعض! (${g.items.length}×)` : `${g.items.length}×`)
+            : (isWin ? 'ماحد مثلك! ✨' : 'مكررة (0)');
+
+          return `
+            <div class="relative rounded-3xl p-4 sm:p-5 space-y-3 ${isWin ? 'winner-group-card' : 'normal-group-card'} ${isSel ? 'ring-4 ring-amber-400' : ''}">
+              ${isWin ? `<div class="inline-block px-3 py-0.5 rounded-full bg-[#FFD13B] text-[#2A0E31] text-xs font-black mb-1">${badgeText}</div>` : `<div class="inline-block px-3 py-0.5 rounded-full bg-white/15 text-[#FFF6E0] text-xs font-black mb-1">${badgeText}</div>`}
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-2xl font-black text-white">${escapeHtml(g.label)}</h3>
+                ${isHost ? `<button type="button" data-merge="${g.id}" class="px-3 py-1 rounded-xl text-xs font-black ${isSel ? 'bg-amber-400 text-[#2A0E31]' : 'bg-white/10 hover:bg-white/20 text-white'}">${isSel ? 'إلغاء' : (state.selectedMergeId !== null ? 'ادمج هنا' : 'دمج')}</button>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${g.items.map(it => `
+                  <div class="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#1E0824] border border-white/10">
+                    <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-[#2A0E31]" style="background:${it.color}">${escapeHtml(it.playerName.charAt(0))}</span>
+                    <span class="font-bold text-sm text-white">${escapeHtml(it.playerName)}</span>
+                    <span class="px-2 py-0.5 rounded-lg text-xs font-black ${isWin ? 'bg-amber-400 text-[#2A0E31]' : 'bg-white/10 text-purple-200/70'}">
+                      ${isWin ? `+${it.wager}` : `رهان ${it.wager}`}
+                    </span>
+                    ${isHost && g.items.length > 1 ? `<button type="button" data-split-g="${g.id}" data-split-p="${it.playerId}" class="text-xs opacity-70 hover:opacity-100" title="فصل">✂️</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (isHost) {
+          $('revGroupsList').querySelectorAll('[data-merge]').forEach(btn => {
+            btn.addEventListener('click', () => handleHostMerge(Number(btn.dataset.merge)));
+          });
+          $('revGroupsList').querySelectorAll('[data-split-g]').forEach(btn => {
+            btn.addEventListener('click', () => handleHostSplit(Number(btn.dataset.splitG), btn.dataset.splitP));
+          });
+        }
+      }
+
+      function handleHostMerge(targetId) {
+        if (state.selectedMergeId === null) {
+          state.selectedMergeId = targetId;
+          sfx.click();
+          renderRevealView();
+          return;
+        }
+        if (state.selectedMergeId === targetId) {
+          state.selectedMergeId = null;
+          sfx.click();
+          renderRevealView();
+          return;
+        }
+        if (isLiveServer) {
+          socket.emit('host:merge-groups', { sourceId: state.selectedMergeId, targetId });
+        } else {
+          const sIdx = state.room.groups.findIndex(g => g.id === state.selectedMergeId);
+          const target = state.room.groups.find(g => g.id === targetId);
+          if (sIdx !== -1 && target) {
+            target.items.push(...state.room.groups[sIdx].items);
+            state.room.groups.splice(sIdx, 1);
+            state.room.groups.sort((a, b) => b.items.length - a.items.length);
+            state.room.winningGroupIds = getWinningGroupIdsLocal(state.room);
+          }
+          renderRevealView();
+        }
+        sfx.ok();
+        state.selectedMergeId = null;
+      }
+
+      function handleHostSplit(groupId, playerId) {
+        if (isLiveServer) {
+          socket.emit('host:split-item', { groupId, playerId });
+        } else {
+          const g = state.room.groups.find(x => x.id === groupId);
+          if (!g || g.items.length <= 1) return;
+          const idx = g.items.findIndex(i => i.playerId === playerId);
+          if (idx === -1) return;
+          const [it] = g.items.splice(idx, 1);
+          const maxId = Math.max(0, ...state.room.groups.map(x => x.id));
+          state.room.groups.push({ id: maxId + 1, label: it.answer, items: [it] });
+          state.room.groups.sort((a, b) => b.items.length - a.items.length);
+          state.room.winningGroupIds = getWinningGroupIdsLocal(state.room);
+          renderRevealView();
+        }
+        sfx.click();
+      }
+
+      function renderRankingHtml(players, showDelta = true) {
+        const sorted = [...players].sort((a, b) => b.score - a.score || b.matchesCount - a.matchesCount);
+        const max = Math.max(1, ...sorted.map(p => p.score));
+        return sorted.map((p, idx) => {
+          const medal = idx === 0 ? '👑' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1;
+          const pct = Math.round((p.score / max) * 100);
+          return `
+            <div class="panel-dark rounded-2xl p-3.5 flex items-center gap-3 ${idx === 0 ? 'border-amber-400/70' : ''}">
+              <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center font-black shrink-0">${medal}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-black text-white truncate">${escapeHtml(p.name)}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${showDelta && p.lastDelta > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-teal-400/20 text-teal-300 text-xs font-black">+${p.lastDelta}</span>` : ''}
+                    <span class="text-lg font-black text-amber-300">${p.score}</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+                  <div class="h-full rounded-full" style="width:${pct}%; background:${p.color}"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderStandingsView() {
+        $('stRound').textContent = state.room.currentRound;
+        $('standingsRows').innerHTML = renderRankingHtml(state.room.players, true);
+        $('btnNextRoundHost').classList.toggle('hidden', state.role !== 'host');
+        $('btnNextRoundHost').textContent = `ابدأ الجولة ${state.room.currentRound + 1} من ${state.room.totalRounds} ➡️`;
+      }
+
+      function renderFinalView() {
+        const sorted = [...state.room.players].sort((a, b) => b.score - a.score);
+        if (sorted[0]) $('finalWinnerLabel').textContent = `الفائز: ${sorted[0].name} (${sorted[0].score} نقطة)`;
+        const order = [];
+        if (sorted[1]) order.push({ p: sorted[1], r: 2, h: 'h-24', cls: 'podium-2' });
+        if (sorted[0]) order.push({ p: sorted[0], r: 1, h: 'h-32', cls: 'podium-1' });
+        if (sorted[2]) order.push({ p: sorted[2], r: 3, h: 'h-20', cls: 'podium-3' });
+        $('finalPodium').innerHTML = order.map(x => `
+          <div class="flex-1 flex flex-col items-center">
+            <div class="font-black text-sm text-white truncate max-w-[100px]">${escapeHtml(x.p.name)}</div>
+            <div class="text-xs font-bold text-amber-200 mb-1.5">${x.p.score}</div>
+            <div class="w-full ${x.h} ${x.cls} rounded-t-2xl flex items-center justify-center font-black text-2xl">#${x.r}</div>
+          </div>
+        `).join('');
+        $('finalAllRows').innerHTML = renderRankingHtml(state.room.players, false);
+        sfx.win();
+        fireConfetti(true);
+      }
+
+      // ==========================================
+      // LOCAL SIMULATION HELPERS (for Canvas preview)
+      // ==========================================
+      function simCreateRoom() {
+        const code = String(Math.floor(10000 + Math.random() * 90000));
+        const deck = [QUESTIONS_BANK[0], ...shuffle(QUESTIONS_BANK.slice(1))].slice(0, state.totalRounds);
+        state.room = {
+          code,
+          mode: state.mode,
+          totalRounds: state.totalRounds,
+          timerSeconds: state.timerSeconds,
+          currentRound: 1,
+          phase: 'lobby',
+          question: deck[0],
+          deadlineTs: null,
+          players: [],
+          submittedCount: 0,
+          groups: [],
+          winningGroupIds: [],
+          roundQuestions: deck
+        };
+        renderHostLobby();
+        showView('viewHostLobby');
+      }
+
+      function simStartRound() {
+        state.simSubmissions = [];
+        state.simActivePhonePlayerId = null;
+        state.simRoundCommitted = false;
+        state.room.submittedCount = 0;
+        state.room.groups = [];
+        state.room.winningGroupIds = [];
+        state.room.question = state.room.roundQuestions[state.room.currentRound - 1];
+        state.room.phase = 'question';
+        state.room.deadlineTs = state.room.timerSeconds > 0 ? Date.now() + state.room.timerSeconds * 1000 : null;
+        state.room.players.forEach(p => p.submitted = false);
+        renderFromRoomState();
+      }
+
+      function simForceReveal() {
+        state.room.groups = buildAutoGroupsLocal(state.simSubmissions);
+        state.room.winningGroupIds = getWinningGroupIdsLocal(state.room);
+        state.room.phase = 'reveal';
+        state.room.deadlineTs = null;
+        sfx.reveal();
+        renderFromRoomState();
+      }
+
+      function simSubmitRemaining() {
+        const q = state.room.question;
+        const pool = q.includes('حمام')
+          ? ['صابون', 'صابون', 'شامبو', 'مراية', 'صابون', 'معجون']
+          : ['إجابة مشتركة', 'إجابة مشتركة', 'إجابة ثانية', 'فكرة مختلفة'];
+
+        state.room.players.forEach(p => {
+          if (p.submitted) return;
+          const avail = [];
+          for (let i = 1; i <= state.room.totalRounds; i++) {
+            if (!p.usedWagers.includes(i)) avail.push(i);
+          }
+          const wager = avail[Math.floor(Math.random() * avail.length)] || 1;
+          const ans = pool[Math.floor(Math.random() * pool.length)];
+          p.usedWagers.push(wager);
+          p.submitted = true;
+          state.simSubmissions.push({ playerId: p.id, playerName: p.name, color: p.color, answer: ans, normalized: normalizeArabic(ans), wager });
+        });
+        state.room.submittedCount = state.simSubmissions.length;
+        simForceReveal();
+      }
+
+      // ==========================================
+      // SETUP & EVENT BINDINGS
+      // ==========================================
+      function syncSetupUI() {
+        document.querySelectorAll('.setup-mode-btn').forEach(b => {
+          const active = b.dataset.mode === state.mode;
+          b.className = `setup-mode-btn ${active ? 'setup-card-active' : 'setup-card-idle'} rounded-2xl p-4 text-center space-y-1 transition`;
+        });
+        document.querySelectorAll('.setup-role-btn').forEach(b => {
+          const active = b.dataset.role === state.role;
+          b.className = `setup-role-btn ${active ? 'setup-card-active' : 'setup-card-idle'} rounded-2xl p-4 text-center space-y-1 transition`;
+        });
+        $('hostOnlySettings').classList.toggle('hidden', state.role !== 'host');
+        $('playerJoinFields').classList.toggle('hidden', state.role !== 'player');
+        $('btnOpenOrJoin').textContent = state.role === 'host' ? 'افتح الغرفة' : 'انضم للغرفة 📱';
+      }
+
+      // Pre-fill room code from URL query (?r=57318)
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('r')) {
+        state.role = 'player';
+        $('inputJoinCode').value = urlParams.get('r').slice(0, 5);
+        syncSetupUI();
+        showView('viewSetup');
+      }
+
+      $('btnGoHome').addEventListener('click', () => { sfx.click(); showView('viewHome'); });
+      $('btnBackHome').addEventListener('click', () => { sfx.click(); showView('viewHome'); });
+      $('btnMute').addEventListener('click', () => { isMuted = !isMuted; $('btnMute').textContent = isMuted ? '🔇' : '🔊'; });
+      $('btnOpenRules').addEventListener('click', () => { $('modalRules').classList.remove('hidden'); $('modalRules').classList.add('flex'); });
+      $('btnCloseRules').addEventListener('click', () => { $('modalRules').classList.add('hidden'); $('modalRules').classList.remove('flex'); });
+      $('btnGotRules').addEventListener('click', () => { $('modalRules').classList.add('hidden'); $('modalRules').classList.remove('flex'); });
+
+      $('btnPickMatch').addEventListener('click', () => { state.mode = 'match'; sfx.click(); syncSetupUI(); showView('viewSetup'); });
+      $('btnPickUnique').addEventListener('click', () => { state.mode = 'unique'; sfx.click(); syncSetupUI(); showView('viewSetup'); });
+      $('btnQuickJoinFromHome').addEventListener('click', () => { state.role = 'player'; sfx.click(); syncSetupUI(); showView('viewSetup'); });
+
+      document.querySelectorAll('.setup-mode-btn').forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.mode; sfx.click(); syncSetupUI(); }));
+      document.querySelectorAll('.setup-role-btn').forEach(b => b.addEventListener('click', () => { state.role = b.dataset.role; sfx.click(); syncSetupUI(); }));
+
+      document.querySelectorAll('.round-btn').forEach(b => b.addEventListener('click', () => {
+        state.totalRounds = Number(b.dataset.rounds);
+        $('setupMaxWagerText').textContent = state.totalRounds;
+        document.querySelectorAll('.round-btn').forEach(x => {
+          x.className = `round-btn ${Number(x.dataset.rounds) === state.totalRounds ? 'seg-active' : 'seg-idle'} border rounded-xl py-2.5 font-black text-base transition`;
+        });
+        sfx.click();
+      }));
+
+      document.querySelectorAll('.timer-btn').forEach(b => b.addEventListener('click', () => {
+        state.timerSeconds = Number(b.dataset.timer);
+        document.querySelectorAll('.timer-btn').forEach(x => {
+          x.className = `timer-btn ${Number(x.dataset.timer) === state.timerSeconds ? 'seg-active' : 'seg-idle'} border rounded-xl py-2 font-black text-sm transition`;
+        });
+        sfx.click();
+      }));
+
+      $('btnOpenOrJoin').addEventListener('click', () => {
+        if (state.role === 'host') {
+          sfx.ok();
+          if (isLiveServer) {
+            socket.emit('host:create', { mode: state.mode, totalRounds: state.totalRounds, timerSeconds: state.timerSeconds }, (res) => {
+              if (res?.ok) {
+                state.room = res.state;
+                renderFromRoomState();
+              }
+            });
+          } else {
+            simCreateRoom();
+          }
+        } else {
+          const code = $('inputJoinCode').value.trim();
+          const name = $('inputJoinName').value.trim();
+          const err = $('joinError');
+          if (!code || !name) {
+            err.textContent = 'اكتب رمز الغرفة واسمك أولاً';
+            err.classList.remove('hidden');
+            sfx.err();
+            return;
+          }
+          if (isLiveServer) {
+            socket.emit('player:join', { code, name }, (res) => {
+              if (!res?.ok) {
+                err.textContent = res?.error || 'تعذر الانضمام';
+                err.classList.remove('hidden');
+                sfx.err();
+                return;
+              }
+              err.classList.add('hidden');
+              state.myPlayerId = res.playerId;
+              state.room = res.state;
+              sfx.ok();
+              showToast('انضممت بنجاح! انتظر المضيف يبدأ اللعبة.');
+            });
+          } else {
+            err.textContent = 'للانضمام الفعلي من جوالات مختلفة، شغّل خادم server.js المرفق.';
+            err.classList.remove('hidden');
+            sfx.err();
+          }
+        }
+      });
+
+      $('btnCopyInviteLink').addEventListener('click', () => {
+        const url = $('lobbyJoinUrl').textContent;
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast('تم نسخ رابط الدعوة!')).catch(() => showToast(url));
+        } else {
+          showToast(url);
+        }
+      });
+
+      $('btnInviteWhatsApp').addEventListener('click', () => {
+        const url = $('lobbyJoinUrl').textContent;
+        const msg = `تعالوا نلعب «أنت فاهمني؟» 🧠🔥\nرمز الغرفة: ${state.room.code}\n${url}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      });
+
+      $('btnSimJoinPlayers').addEventListener('click', () => {
+        SIM_NAMES.forEach((n, i) => {
+          if (!state.room.players.some(p => p.name === n)) {
+            state.room.players.push({
+              id: `sim_${i + 1}`, name: n, color: AVATAR_COLORS[i % AVATAR_COLORS.length],
+              score: 0, matchesCount: 0, bestWager: 0, lastDelta: 0, usedWagers: [], submitted: false
+            });
+          }
+        });
+        sfx.ok();
+        renderHostLobby();
+        showToast('تم إدخال 4 لاعبين للتجربة!');
+      });
+
+      $('btnHostStartGame').addEventListener('click', () => {
+        sfx.ok();
+        if (isLiveServer) socket.emit('host:start-round');
+        else simStartRound();
+      });
+
+      $('btnHostForceReveal').addEventListener('click', () => {
+        if (isLiveServer) socket.emit('host:force-reveal');
+        else simForceReveal();
+      });
+
+      $('btnSimSubmitAll').addEventListener('click', simSubmitRemaining);
+
+      $('btnBackToHostSim').addEventListener('click', () => {
+        state.simActivePhonePlayerId = null;
+        renderQuestionView();
+      });
+
+      $('formPlayerAnswer').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const ans = $('ppAnswerInput').value.trim();
+        const err = $('ppError');
+        if (!ans) { err.textContent = 'اكتب إجابتك أولاً!'; err.classList.remove('hidden'); sfx.err(); return; }
+        if (!state.selectedWager) { err.textContent = 'اختر رقم رهان من الأرقام المتاحة!'; err.classList.remove('hidden'); sfx.err(); return; }
+        err.classList.add('hidden');
+
+        if (isLiveServer) {
+          socket.emit('player:submit', { answer: ans, wager: state.selectedWager }, (res) => {
+            if (!res?.ok) { err.textContent = res?.error || 'خطأ في الإرسال'; err.classList.remove('hidden'); sfx.err(); return; }
+            sfx.ok();
+            $('ppAnswerInput').value = '';
+            state.selectedWager = null;
+          });
+        } else {
+          const p = state.room.players.find(pl => pl.id === state.simActivePhonePlayerId);
+          if (p) {
+            p.usedWagers.push(state.selectedWager);
+            p.submitted = true;
+            state.simSubmissions.push({ playerId: p.id, playerName: p.name, color: p.color, answer: ans, normalized: normalizeArabic(ans), wager: state.selectedWager });
+            state.room.submittedCount = state.simSubmissions.length;
+            sfx.ok();
+            $('ppAnswerInput').value = '';
+            state.selectedWager = null;
+            if (state.room.submittedCount >= state.room.players.length) {
+              simForceReveal();
+            } else {
+              renderQuestionView();
+            }
+          }
+        }
+      });
+
+      $('btnRevCancelMerge').addEventListener('click', () => {
+        state.selectedMergeId = null;
+        renderRevealView();
+      });
+
+      $('btnCommitReveal').addEventListener('click', () => {
+        if (isLiveServer) {
+          socket.emit('host:commit-round');
+        } else {
+          if (!state.simRoundCommitted) {
+            const winners = new Set(state.room.winningGroupIds || []);
+            state.room.players.forEach(p => p.lastDelta = 0);
+            state.room.groups.forEach(g => {
+              if (winners.has(g.id)) {
+                g.items.forEach(it => {
+                  const p = state.room.players.find(x => x.id === it.playerId);
+                  if (p) { p.score += it.wager; p.lastDelta = it.wager; p.matchesCount += 1; }
+                });
+              }
+            });
+            state.simRoundCommitted = true;
+            fireConfetti(false);
+          }
+          state.room.phase = state.room.currentRound >= state.room.totalRounds ? 'final' : 'standings';
+          renderFromRoomState();
+        }
+      });
+
+      $('btnNextRoundHost').addEventListener('click', () => {
+        sfx.ok();
+        if (isLiveServer) {
+          socket.emit('host:next-round');
+        } else {
+          state.room.currentRound += 1;
+          simStartRound();
+        }
+      });
+
+      $('btnFinalReplay').addEventListener('click', () => {
+        sfx.ok();
+        if (isLiveServer) {
+          socket.emit('host:play-again');
+        } else {
+          state.room.currentRound = 1;
+          state.room.roundQuestions = shuffle(QUESTIONS_BANK).slice(0, state.room.totalRounds);
+          state.room.players.forEach(p => { p.score = 0; p.matchesCount = 0; p.usedWagers = []; p.lastDelta = 0; p.submitted = false; });
+          state.room.phase = 'lobby';
+          renderFromRoomState();
+        }
+      });
+
+      $('btnFinalHome').addEventListener('click', () => { sfx.click(); showView('viewHome'); });
+    })();
+  </script>
+</body>
+</html>
